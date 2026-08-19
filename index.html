@@ -1,0 +1,746 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>3D Геометрия — интерактивная математическая лаборатория</title>
+  <style>
+    :root{
+      --bg:#f4f7fb;
+      --panel:#ffffff;
+      --panel-2:#f8fafc;
+      --text:#10223f;
+      --muted:#64748b;
+      --line:#dbe5f0;
+      --accent:#5b67f1;
+      --accent-2:#7c3aed;
+      --accent-soft:#eef0ff;
+      --good:#0f9f6e;
+      --shadow:0 18px 50px rgba(25,42,80,.12);
+      --radius:22px;
+    }
+    *{box-sizing:border-box}
+    html,body{min-height:100%;margin:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--bg);color:var(--text);scroll-behavior:smooth}
+    body{overflow-y:auto;overflow-x:hidden}
+    button,input{font:inherit}
+    button{cursor:pointer}
+    .app{min-height:100vh;display:grid;grid-template-columns:minmax(250px,28%) 1fr;overflow:visible;position:relative}
+    .app:after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:linear-gradient(90deg,transparent,rgba(91,103,241,.28),transparent);pointer-events:none}
+    .sidebar{background:rgba(255,255,255,.94);border-right:1px solid var(--line);padding:22px 18px;display:flex;flex-direction:column;gap:16px;min-width:0;z-index:4;position:sticky;top:0;height:100vh;align-self:start;backdrop-filter:blur(18px)}
+    .brand{display:flex;align-items:center;gap:12px;padding:2px 6px 10px}
+    .brand-mark{width:44px;height:44px;border-radius:15px;display:grid;place-items:center;background:linear-gradient(135deg,var(--accent),var(--accent-2));color:white;font-weight:800;font-size:22px;box-shadow:0 10px 24px rgba(91,103,241,.25)}
+    .brand h1{font-size:18px;line-height:1.2;margin:0}
+    .brand p{font-size:12px;color:var(--muted);margin:4px 0 0}
+    .search{position:relative}
+    .search input{width:100%;border:1px solid var(--line);background:var(--panel-2);border-radius:14px;padding:12px 14px 12px 40px;outline:none;transition:.18s}
+    .search input:focus{border-color:var(--accent);box-shadow:0 0 0 4px rgba(91,103,241,.10);background:#fff}
+    .search:before{content:"⌕";position:absolute;left:14px;top:8px;color:var(--muted);font-size:22px}
+    .library-title{display:flex;align-items:center;justify-content:space-between;padding:2px 4px;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.08em;font-weight:700}
+    .shape-list{display:flex;flex-direction:column;gap:8px;overflow:auto;padding-right:4px;min-height:0}
+    .shape-card{border:1px solid transparent;background:transparent;border-radius:16px;padding:11px 12px;display:flex;align-items:center;gap:12px;text-align:left;color:var(--text);transition:.18s;min-height:58px}
+    .shape-card:hover{background:#f7f8ff;border-color:#e3e6ff;transform:translateX(2px)}
+    .shape-card.active{background:var(--accent-soft);border-color:#cfd4ff;box-shadow:inset 3px 0 0 var(--accent)}
+    .shape-icon{width:38px;height:38px;border-radius:12px;background:#fff;border:1px solid var(--line);display:grid;place-items:center;font-size:21px;flex:0 0 auto;color:var(--accent)}
+    .shape-card.active .shape-icon{background:var(--accent);color:#fff;border-color:var(--accent)}
+    .shape-name{font-weight:700;font-size:14px;line-height:1.2}
+    .shape-sub{font-size:11px;color:var(--muted);margin-top:4px}
+    .sidebar-footer{margin-top:auto;border-top:1px solid var(--line);padding-top:13px;display:grid;gap:9px}
+    .tip{font-size:12px;color:var(--muted);line-height:1.45;background:var(--panel-2);border-radius:13px;padding:10px 12px}
+
+    .workspace{position:relative;min-width:0;min-height:100vh;background:
+      radial-gradient(circle at var(--mx,62%) var(--my,24%),rgba(255,255,255,1) 0,rgba(247,249,253,.98) 33%,rgba(238,243,249,.98) 74%,rgba(231,238,248,1) 100%);overflow:hidden;isolation:isolate}
+    .workspace:before{content:"";position:absolute;inset:-18%;pointer-events:none;z-index:0;background:
+      radial-gradient(circle at 74% 22%,rgba(91,103,241,.14),transparent 24%),
+      radial-gradient(circle at 28% 72%,rgba(14,165,233,.10),transparent 25%);filter:blur(18px);animation:ambientDrift 10s ease-in-out infinite alternate}
+    .workspace:after{content:"";position:absolute;inset:0;pointer-events:none;z-index:0;opacity:.34;background-image:
+      linear-gradient(rgba(91,103,241,.045) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(91,103,241,.045) 1px,transparent 1px);background-size:42px 42px;mask-image:linear-gradient(to bottom,transparent 2%,#000 28%,#000 82%,transparent 100%)}
+    @keyframes ambientDrift{from{transform:translate3d(-1.5%,-1%,0) scale(1)}to{transform:translate3d(2%,1.5%,0) scale(1.06)}}
+    .scene-host{position:absolute;inset:0;touch-action:none;z-index:1}
+    .scene-host:after{content:"";position:absolute;left:50%;top:55%;width:min(46vw,560px);aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(circle,rgba(91,103,241,.09),rgba(91,103,241,.025) 42%,transparent 70%);pointer-events:none;filter:blur(4px);animation:pulseAura 4.6s ease-in-out infinite}
+    @keyframes pulseAura{0%,100%{transform:translate(-50%,-50%) scale(.94);opacity:.72}50%{transform:translate(-50%,-50%) scale(1.08);opacity:1}}
+    .scene-host canvas{display:block;width:100%;height:100%;outline:none}
+    .formula-panel{position:absolute;top:18px;left:50%;transform:translateX(-50%);width:min(780px,calc(100% - 40px));background:rgba(255,255,255,.88);border:1px solid rgba(219,229,240,.92);border-radius:19px;box-shadow:0 14px 44px rgba(30,47,89,.11),0 0 0 1px rgba(255,255,255,.62) inset;backdrop-filter:blur(18px);z-index:3;padding:12px 14px;overflow:hidden}
+    .formula-panel:before{content:"";position:absolute;left:10%;right:10%;top:0;height:2px;background:linear-gradient(90deg,transparent,var(--accent),var(--accent-2),transparent);opacity:.75;animation:formulaGlow 3.2s ease-in-out infinite}
+    @keyframes formulaGlow{0%,100%{opacity:.28;transform:scaleX(.78)}50%{opacity:.92;transform:scaleX(1)}}
+    .formula-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:9px}
+    .formula-title{font-size:14px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+    .formula-params{font-size:12px;color:var(--muted);white-space:nowrap}
+    .formula-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+    .formula-item{background:#f8fafc;border:1px solid #e8eef6;border-radius:13px;padding:9px 11px;min-width:0}
+    .formula-item b{display:block;font-size:11px;color:var(--muted);margin-bottom:4px}
+    .formula-eq{font-family:"Cambria Math","Times New Roman",serif;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .formula-result{font-size:12px;color:var(--good);font-weight:800;margin-top:3px}
+
+    .toolbar{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:3;display:flex;gap:7px;flex-wrap:wrap;justify-content:center;width:min(900px,calc(100% - 32px));pointer-events:none}
+    .tool-btn{pointer-events:auto;border:1px solid var(--line);background:rgba(255,255,255,.94);border-radius:13px;padding:10px 12px;color:var(--text);font-weight:700;font-size:12px;box-shadow:0 8px 22px rgba(35,51,88,.08);transition:.16s;backdrop-filter:blur(10px)}
+    .tool-btn:hover{transform:translateY(-1px);border-color:#c8cfdf}
+    .tool-btn.active{background:var(--accent);border-color:var(--accent);color:white}
+
+    .status-pill{position:absolute;left:18px;top:18px;z-index:3;border:1px solid var(--line);background:rgba(255,255,255,.92);border-radius:999px;padding:8px 11px;font-size:11px;color:var(--muted);box-shadow:0 8px 22px rgba(35,51,88,.06);display:flex;align-items:center;gap:7px}
+    .dot{width:8px;height:8px;border-radius:50%;background:#10b981;box-shadow:0 0 0 4px rgba(16,185,129,.12)}
+
+    .zoom-hint{position:absolute;right:18px;bottom:86px;z-index:4;display:flex;align-items:center;gap:9px;padding:10px 13px;border:1px solid rgba(219,229,240,.92);border-radius:14px;background:rgba(255,255,255,.90);backdrop-filter:blur(16px);box-shadow:0 12px 30px rgba(30,47,89,.10);font-size:12px;color:var(--muted);font-weight:700;pointer-events:none;animation:hintFloat 3.2s ease-in-out infinite}
+    .zoom-hint kbd{font:800 11px/1 Inter,system-ui,sans-serif;color:var(--accent);background:var(--accent-soft);border:1px solid #d9ddff;border-bottom-width:2px;border-radius:7px;padding:5px 7px}
+    @keyframes hintFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+    .hero-watermark{position:absolute;right:24px;top:50%;transform:translateY(-50%);z-index:0;font-size:clamp(56px,10vw,148px);font-weight:900;letter-spacing:.08em;color:rgba(91,103,241,.045);writing-mode:vertical-rl;text-orientation:mixed;user-select:none;pointer-events:none;text-transform:uppercase;white-space:nowrap}
+    .wow-chip{position:absolute;right:18px;top:18px;z-index:3;display:flex;align-items:center;gap:8px;padding:8px 11px;border-radius:999px;border:1px solid rgba(219,229,240,.9);background:rgba(255,255,255,.82);backdrop-filter:blur(14px);box-shadow:0 8px 22px rgba(35,51,88,.07);font-size:10px;font-weight:900;letter-spacing:.08em;color:var(--accent);text-transform:uppercase;pointer-events:none}
+    .wow-chip .spark{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 5px rgba(91,103,241,.12),0 0 18px rgba(91,103,241,.4);animation:sparkPulse 1.8s ease-in-out infinite}
+    @keyframes sparkPulse{50%{transform:scale(1.35);box-shadow:0 0 0 8px rgba(91,103,241,.06),0 0 24px rgba(91,103,241,.55)}}
+
+    .settings-card{position:absolute;right:18px;top:58px;z-index:5;width:290px;background:rgba(255,255,255,.97);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);padding:16px;display:none;max-height:calc(100% - 36px);overflow:auto}
+    .settings-card.open{display:block;animation:pop .16s ease-out}
+    @keyframes pop{from{opacity:0;transform:translateY(-6px) scale(.98)}to{opacity:1;transform:none}}
+    .settings-head{display:flex;align-items:start;justify-content:space-between;gap:10px;margin-bottom:14px}
+    .settings-head h2{font-size:17px;margin:0}
+    .settings-head p{font-size:11px;color:var(--muted);margin:4px 0 0}
+    .icon-btn{width:34px;height:34px;border-radius:11px;border:1px solid var(--line);background:#fff;color:var(--muted)}
+    .param-row{border-top:1px solid #edf1f6;padding:12px 0}
+    .param-row:first-of-type{border-top:0}
+    .param-label{display:flex;justify-content:space-between;gap:10px;font-size:12px;font-weight:800;margin-bottom:8px}
+    .param-label span:last-child{color:var(--muted);font-weight:600}
+    .param-controls{display:grid;grid-template-columns:34px 1fr 34px;gap:7px;align-items:center}
+    .mini{height:34px;border:1px solid var(--line);background:#fff;border-radius:10px;font-weight:800;color:var(--accent)}
+    .num{width:100%;height:34px;border:1px solid var(--line);border-radius:10px;text-align:center;outline:none;background:#fff}
+    .range{width:100%;accent-color:var(--accent);margin-top:7px}
+    .section-label{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:800;margin:8px 0}
+    .swatches{display:flex;gap:8px;flex-wrap:wrap}
+    .swatch{width:31px;height:31px;border-radius:10px;border:2px solid #fff;box-shadow:0 0 0 1px var(--line);padding:0}
+    .swatch.active{box-shadow:0 0 0 2px var(--accent)}
+    .slider-line{display:grid;grid-template-columns:1fr 46px;gap:9px;align-items:center}
+    .opacity-value{font-size:12px;text-align:right;color:var(--muted);font-weight:700}
+    .reset-params{width:100%;margin-top:12px;border:0;border-radius:12px;background:#eef0ff;color:var(--accent);padding:10px;font-weight:800}
+
+    .label-layer{position:absolute;inset:0;pointer-events:none;z-index:2;overflow:hidden}
+    .dim-label{position:absolute;transform:translate(-50%,-50%);background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:4px 7px;font-size:11px;font-weight:800;color:#172554;box-shadow:0 5px 12px rgba(15,23,42,.09);white-space:nowrap}
+    .dim-label.helper{background:#fff7ed;border-color:#fed7aa;color:#9a3412}
+    .interaction-tip{position:absolute;z-index:6;display:none;pointer-events:none;background:#111827;color:white;border-radius:11px;padding:8px 10px;font-size:12px;font-weight:700;box-shadow:0 10px 25px rgba(0,0,0,.2);max-width:230px}
+    .teach-toast{position:absolute;left:50%;top:145px;transform:translateX(-50%);z-index:6;display:none;background:#111827;color:white;border-radius:999px;padding:10px 15px;font-size:12px;font-weight:800;box-shadow:0 12px 24px rgba(17,24,39,.18)}
+    .teach-toast.show{display:block}
+
+    .empty{padding:14px;color:var(--muted);font-size:13px}
+
+    .lab-footer{position:relative;overflow:hidden;padding:34px clamp(18px,4vw,64px) 38px;border-top:1px solid rgba(219,229,240,.9);background:linear-gradient(135deg,#0f1d3a 0%,#172554 48%,#312e81 100%);color:#fff}
+    .lab-footer:before{content:"";position:absolute;width:380px;height:380px;border-radius:50%;right:-120px;top:-220px;background:radial-gradient(circle,rgba(255,255,255,.18),rgba(255,255,255,0) 68%);pointer-events:none}
+    .lab-footer-inner{position:relative;z-index:1;max-width:1180px;margin:0 auto;display:grid;grid-template-columns:1.15fr 1fr;gap:30px;align-items:center}
+    .lab-footer-kicker{font-size:11px;text-transform:uppercase;letter-spacing:.16em;font-weight:900;color:#c7d2fe;margin-bottom:8px}
+    .lab-footer h2{font-size:clamp(24px,3.6vw,44px);line-height:1.03;margin:0;font-weight:900;letter-spacing:-.035em}
+    .lab-footer p{margin:12px 0 0;color:#cbd5e1;max-width:650px;font-size:13px;line-height:1.6}
+    .footer-steps{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+    .footer-step{border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.07);backdrop-filter:blur(12px);border-radius:16px;padding:14px;min-height:96px;transition:.2s}
+    .footer-step:hover{transform:translateY(-3px);background:rgba(255,255,255,.11);border-color:rgba(255,255,255,.26)}
+    .footer-step strong{display:block;font-size:12px;margin-bottom:6px}.footer-step span{font-size:11px;line-height:1.45;color:#cbd5e1}
+
+    @media (max-width: 900px){
+      .app{grid-template-columns:220px 1fr}
+      .formula-panel{top:12px;width:calc(100% - 24px)}
+      .formula-grid{grid-template-columns:1fr 1fr}
+      .settings-card{right:12px;top:52px;width:275px}
+    }
+    @media (max-width: 700px){
+      body{overflow:auto}
+      .app{height:auto;min-height:100%;display:flex;flex-direction:column;overflow:visible}
+      .sidebar{position:relative;top:auto;height:auto;align-self:stretch}
+      .sidebar{position:relative;border-right:0;border-bottom:1px solid var(--line);padding:12px;gap:10px}
+      .brand{padding-bottom:2px}.brand p{display:none}.brand-mark{width:38px;height:38px}
+      .shape-list{flex-direction:row;overflow:auto;padding:0 0 4px;gap:8px}
+      .shape-card{min-width:145px;padding:9px}.shape-card:hover{transform:none}
+      .shape-sub{display:none}.sidebar-footer,.library-title{display:none}
+      .workspace{height:76vh;min-height:600px}
+      .formula-panel{top:10px}
+      .formula-grid{grid-template-columns:1fr 1fr;max-height:128px;overflow:auto}
+      .formula-item:nth-child(n+5){display:none}
+      .status-pill{display:none}
+      .toolbar{bottom:10px;width:calc(100% - 16px);gap:5px}
+      .tool-btn{padding:9px 10px;font-size:11px}
+      .settings-card{right:8px;left:8px;top:8px;width:auto;max-height:calc(100% - 16px)}
+      .teach-toast{top:155px;max-width:90%;text-align:center;border-radius:14px}
+      .zoom-hint{right:10px;bottom:96px;max-width:calc(100% - 20px);font-size:10px;padding:8px 10px}.zoom-hint kbd{font-size:10px;padding:4px 6px}
+      .wow-chip{display:none}.hero-watermark{font-size:64px;right:6px;opacity:.7}
+      .lab-footer{padding:28px 18px}.lab-footer-inner{grid-template-columns:1fr;gap:18px}.footer-steps{grid-template-columns:1fr}
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">3D</div>
+      <div><h1>Геометрическая лаборатория</h1><p>Интерактивные тела и формулы</p></div>
+    </div>
+    <div class="search"><input id="searchInput" type="search" placeholder="Поиск фигуры" autocomplete="off"></div>
+    <div class="library-title"><span>Фигуры</span><span id="countLabel">10</span></div>
+    <div id="shapeList" class="shape-list" aria-label="Библиотека фигур"></div>
+    <div class="sidebar-footer">
+      <div class="tip"><b>Вращение:</b> удерживайте левую кнопку мыши или ведите одним пальцем.</div>
+      <div class="tip"><b>Масштаб:</b> Ctrl + колесо мыши или жест двумя пальцами.</div>
+    </div>
+  </aside>
+
+  <main class="workspace" id="workspace">
+    <div class="scene-host" id="sceneHost"></div>
+    <div class="label-layer" id="labelLayer"></div>
+    <div class="status-pill"><span class="dot"></span><span>3D-сцена активна</span></div>
+    <div class="wow-chip"><span class="spark"></span><span>Live geometry</span></div>
+    <div class="hero-watermark" id="heroWatermark">КУБ</div>
+    <div class="zoom-hint"><kbd>ctrl</kbd><span>+ колесико мыши = уменьшение и увеличение масштаба</span></div>
+
+    <section class="formula-panel" aria-live="polite">
+      <div class="formula-head">
+        <div class="formula-title" id="formulaTitle">Куб</div>
+        <div class="formula-params" id="formulaParams">a = 5 см</div>
+      </div>
+      <div class="formula-grid" id="formulaGrid"></div>
+    </section>
+
+    <div class="toolbar" aria-label="Управление 3D">
+      <button class="tool-btn" id="resetViewBtn" type="button">↺ Сбросить вид</button>
+      <button class="tool-btn" id="autoRotateBtn" type="button">▶ Автовращение</button>
+      <button class="tool-btn active" id="gridBtn" type="button">▦ Сетка</button>
+      <button class="tool-btn" id="axesBtn" type="button">XYZ Оси</button>
+      <button class="tool-btn" id="wireBtn" type="button">Каркас</button>
+      <button class="tool-btn" id="dimsBtn" type="button">↔ Размеры</button>
+      <button class="tool-btn" id="helpersBtn" type="button">⌁ Вспом. линии</button>
+      <button class="tool-btn" id="teachBtn" type="button">✦ Показать элементы</button>
+      <button class="tool-btn" id="settingsBtn" type="button">⚙ Параметры</button>
+    </div>
+
+    <aside class="settings-card" id="settingsCard" aria-label="Параметры фигуры">
+      <div class="settings-head">
+        <div><h2 id="settingsTitle">Параметры фигуры</h2><p>Изменения применяются сразу</p></div>
+        <button class="icon-btn" id="closeSettings" aria-label="Закрыть" type="button">✕</button>
+      </div>
+      <div id="paramContainer"></div>
+      <div class="section-label">Цвет фигуры</div>
+      <div class="swatches" id="swatches"></div>
+      <div class="section-label">Прозрачность</div>
+      <div class="slider-line"><input id="opacityRange" class="range" type="range" min="20" max="100" step="5" value="100"><div id="opacityValue" class="opacity-value">100%</div></div>
+      <button id="resetParamsBtn" class="reset-params" type="button">Сбросить параметры</button>
+    </aside>
+
+    <div class="interaction-tip" id="interactionTip"></div>
+    <div class="teach-toast" id="teachToast"></div>
+  </main>
+</div>
+
+<section class="lab-footer" aria-label="Как пользоваться лабораторией">
+  <div class="lab-footer-inner">
+    <div>
+      <div class="lab-footer-kicker">3D Geometry Lab · interactive mode</div>
+      <h2>Вращай. Измеряй. Понимай.</h2>
+      <p>Колесико мыши теперь прокручивает страницу как обычно. Для изменения масштаба 3D-фигуры удерживайте Ctrl и вращайте колесико.</p>
+    </div>
+    <div class="footer-steps">
+      <div class="footer-step"><strong>01 · Исследуй</strong><span>Вращай фигуру свободно и смотри на неё под любым углом.</span></div>
+      <div class="footer-step"><strong>02 · Меняй</strong><span>Нажми на тело и изменяй размеры — модель перестраивается мгновенно.</span></div>
+      <div class="footer-step"><strong>03 · Проверяй</strong><span>Формулы и результаты пересчитываются в реальном времени.</span></div>
+    </div>
+  </div>
+</section>
+
+<script type="module">
+  import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/+esm';
+  import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.161.0/examples/jsm/controls/OrbitControls.js/+esm';
+
+  const $ = (id) => document.getElementById(id);
+  const shapeListEl = $('shapeList');
+  const sceneHost = $('sceneHost');
+  const labelLayer = $('labelLayer');
+  const formulaTitle = $('formulaTitle');
+  const formulaParams = $('formulaParams');
+  const formulaGrid = $('formulaGrid');
+  const settingsCard = $('settingsCard');
+  const paramContainer = $('paramContainer');
+  const interactionTip = $('interactionTip');
+  const teachToast = $('teachToast');
+  const heroWatermark = $('heroWatermark');
+
+  const colors = ['#5b67f1','#0ea5e9','#14b8a6','#f59e0b','#ec4899','#8b5cf6','#334155'];
+  const state = {
+    key:'cube', params:{}, color:colors[0], opacity:1,
+    wire:false, dims:false, helpers:false, grid:true, axes:false,
+    teachTimer:null, pointerDown:null
+  };
+
+  const fmt = (n, digits=2) => new Intl.NumberFormat('ru-RU',{maximumFractionDigits:digits}).format(n);
+  const clamp = (v,min,max) => Math.min(max,Math.max(min,v));
+
+  const figures = {
+    cube:{name:'Куб',icon:'◇',sub:'6 граней',defaults:{a:5},params:{a:{label:'Длина ребра',min:.5,max:12,step:.5,unit:'см'}},
+      formulas:p=>[
+        ['Объём','V = a³',`V = ${fmt(p.a)}³ = ${fmt(p.a**3)} см³`],
+        ['Площадь','S = 6a²',`S = 6 × ${fmt(p.a)}² = ${fmt(6*p.a*p.a)} см²`],
+        ['Диагональ','d = a√3',`d = ${fmt(p.a)}√3 ≈ ${fmt(p.a*Math.sqrt(3))} см`]
+      ], teach:['Вершины куба','Рёбра куба','Грани куба','Пространственная диагональ'],
+      build:p=>({group:meshGroup(new THREE.BoxGeometry(p.a,p.a,p.a),true),size:p.a*1.75})},
+
+    box:{name:'Прямоугольный параллелепипед',icon:'▭',sub:'a × b × c',defaults:{a:6,b:4,c:3},params:{a:{label:'Длина',min:.5,max:14,step:.5,unit:'см'},b:{label:'Ширина',min:.5,max:14,step:.5,unit:'см'},c:{label:'Высота',min:.5,max:14,step:.5,unit:'см'}},
+      formulas:p=>[
+        ['Объём','V = abc',`V = ${fmt(p.a)} × ${fmt(p.b)} × ${fmt(p.c)} = ${fmt(p.a*p.b*p.c)} см³`],
+        ['Площадь','S = 2(ab + ac + bc)',`S = ${fmt(2*(p.a*p.b+p.a*p.c+p.b*p.c))} см²`],
+        ['Диагональ','d = √(a²+b²+c²)',`d ≈ ${fmt(Math.hypot(p.a,p.b,p.c))} см`]
+      ],teach:['Вершины параллелепипеда','Рёбра','Грани','Пространственная диагональ'],
+      build:p=>({group:meshGroup(new THREE.BoxGeometry(p.a,p.c,p.b),true),size:Math.max(p.a,p.b,p.c)*1.8})},
+
+    sphere:{name:'Сфера',icon:'◉',sub:'радиус r',defaults:{r:3},params:{r:{label:'Радиус',min:.5,max:8,step:.5,unit:'см'}},
+      formulas:p=>[
+        ['Объём','V = 4/3 πr³',`V ≈ ${fmt(4/3*Math.PI*p.r**3)} см³`],
+        ['Площадь','S = 4πr²',`S ≈ ${fmt(4*Math.PI*p.r**2)} см²`]
+      ],teach:['Центр сферы','Радиус сферы','Диаметр сферы','Сферическая поверхность'],
+      build:p=>({group:meshGroup(new THREE.SphereGeometry(p.r,64,36),false),size:p.r*2.4})},
+
+    cylinder:{name:'Цилиндр',icon:'◫',sub:'r и h',defaults:{r:2.5,h:6},params:{r:{label:'Радиус основания',min:.5,max:7,step:.5,unit:'см'},h:{label:'Высота',min:.5,max:14,step:.5,unit:'см'}},
+      formulas:p=>[
+        ['Объём','V = πr²h',`V ≈ ${fmt(Math.PI*p.r**2*p.h)} см³`],
+        ['Площадь','S = 2πr(r+h)',`S ≈ ${fmt(2*Math.PI*p.r*(p.r+p.h))} см²`]
+      ],teach:['Основание цилиндра','Боковая поверхность','Радиус основания','Высота цилиндра'],
+      build:p=>({group:meshGroup(new THREE.CylinderGeometry(p.r,p.r,p.h,64),false),size:Math.max(p.h,p.r*2)*1.8})},
+
+    cone:{name:'Конус',icon:'△',sub:'r и h',defaults:{r:3,h:6},params:{r:{label:'Радиус основания',min:.5,max:7,step:.5,unit:'см'},h:{label:'Высота',min:.5,max:14,step:.5,unit:'см'}},
+      formulas:p=>{const l=Math.hypot(p.r,p.h);return [
+        ['Образующая','l = √(r²+h²)',`l ≈ ${fmt(l)} см`],
+        ['Объём','V = ⅓πr²h',`V ≈ ${fmt(Math.PI*p.r**2*p.h/3)} см³`],
+        ['Площадь','S = πr(r+l)',`S ≈ ${fmt(Math.PI*p.r*(p.r+l))} см²`]
+      ]},teach:['Вершина конуса','Основание','Высота','Радиус','Образующая'],
+      build:p=>({group:meshGroup(new THREE.ConeGeometry(p.r,p.h,64),false),size:Math.max(p.h,p.r*2)*1.8})},
+
+    pyramid:{name:'Четырёхугольная пирамида',icon:'◬',sub:'a и h',defaults:{a:5,h:6},params:{a:{label:'Сторона основания',min:.5,max:10,step:.5,unit:'см'},h:{label:'Высота',min:.5,max:14,step:.5,unit:'см'}},
+      formulas:p=>{const l=Math.hypot(p.h,p.a/2);return [
+        ['Апофема','l = √(h²+(a/2)²)',`l ≈ ${fmt(l)} см`],
+        ['Объём','V = a²h / 3',`V = ${fmt(p.a*p.a*p.h/3)} см³`],
+        ['Площадь','S = a² + 2al',`S ≈ ${fmt(p.a*p.a+2*p.a*l)} см²`]
+      ]},teach:['Вершина пирамиды','Рёбра','Боковые грани','Основание','Высота','Апофема'],
+      build:p=>{const g=new THREE.ConeGeometry(p.a/Math.sqrt(2),p.h,4);g.rotateY(Math.PI/4);return {group:meshGroup(g,true),size:Math.max(p.a,p.h)*1.9}}},
+
+    prism:{name:'Треугольная призма',icon:'▱',sub:'a, b и h',defaults:{a:4,b:3,h:6},params:{a:{label:'Первый катет',min:.5,max:10,step:.5,unit:'см'},b:{label:'Второй катет',min:.5,max:10,step:.5,unit:'см'},h:{label:'Длина призмы',min:.5,max:14,step:.5,unit:'см'}},
+      formulas:p=>{const c=Math.hypot(p.a,p.b);return [
+        ['Гипотенуза','c = √(a²+b²)',`c ≈ ${fmt(c)} см`],
+        ['Объём','V = abh / 2',`V = ${fmt(p.a*p.b*p.h/2)} см³`],
+        ['Площадь','S = ab + h(a+b+c)',`S ≈ ${fmt(p.a*p.b+p.h*(p.a+p.b+c))} см²`]
+      ]},teach:['Вершины призмы','Рёбра','Треугольные основания','Боковые грани','Длина призмы'],
+      build:p=>({group:meshGroup(triPrismGeometry(p.a,p.b,p.h),true),size:Math.max(p.a,p.b,p.h)*1.8})},
+
+    tetra:{name:'Правильный тетраэдр',icon:'◭',sub:'ребро a',defaults:{a:5},params:{a:{label:'Длина ребра',min:.5,max:12,step:.5,unit:'см'}},
+      formulas:p=>[
+        ['Объём','V = a³/(6√2)',`V ≈ ${fmt(p.a**3/(6*Math.sqrt(2)))} см³`],
+        ['Площадь','S = √3a²',`S ≈ ${fmt(Math.sqrt(3)*p.a**2)} см²`],
+        ['Высота','H = a√(2/3)',`H ≈ ${fmt(p.a*Math.sqrt(2/3))} см`]
+      ],teach:['Вершины тетраэдра','Рёбра','Треугольные грани','Высота'],
+      build:p=>({group:meshGroup(new THREE.TetrahedronGeometry(p.a*Math.sqrt(6)/4,0),true),size:p.a*1.8})},
+
+    torus:{name:'Тор',icon:'◎',sub:'R и r',defaults:{R:3.5,r:1.2},params:{R:{label:'Большой радиус',min:1.2,max:8,step:.2,unit:'см'},r:{label:'Радиус трубки',min:.2,max:3.5,step:.1,unit:'см'}},
+      formulas:p=>[
+        ['Объём','V = 2π²Rr²',`V ≈ ${fmt(2*Math.PI**2*p.R*p.r**2)} см³`],
+        ['Площадь','S = 4π²Rr',`S ≈ ${fmt(4*Math.PI**2*p.R*p.r)} см²`]
+      ],teach:['Центр тора','Большой радиус R','Радиус трубки r','Поверхность тора'],
+      build:p=>({group:meshGroup(new THREE.TorusGeometry(p.R,p.r,32,96),false),size:(p.R+p.r)*2.2})},
+
+    hemi:{name:'Полусфера',icon:'◒',sub:'радиус r',defaults:{r:3},params:{r:{label:'Радиус',min:.5,max:8,step:.5,unit:'см'}},
+      formulas:p=>[
+        ['Объём','V = ⅔πr³',`V ≈ ${fmt(2/3*Math.PI*p.r**3)} см³`],
+        ['Сферич. поверхность','S₁ = 2πr²',`S₁ ≈ ${fmt(2*Math.PI*p.r**2)} см²`],
+        ['Полная площадь','S = 3πr²',`S ≈ ${fmt(3*Math.PI*p.r**2)} см²`]
+      ],teach:['Основание полусферы','Радиус','Сферическая поверхность','Центр основания'],
+      build:p=>({group:hemisphereGroup(p.r),size:p.r*2.5})}
+  };
+
+  Object.entries(figures).forEach(([k,f])=>state.params[k]={...f.defaults});
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xf4f7fb);
+  const camera = new THREE.PerspectiveCamera(42,1,.1,500);
+  camera.position.set(11,8,11);
+
+  const renderer = new THREE.WebGLRenderer({antialias:true,alpha:false});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  sceneHost.appendChild(renderer.domElement);
+
+  const controls = new OrbitControls(camera,renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = .06;
+  controls.enablePan = false;
+  controls.minDistance = 3;
+  controls.maxDistance = 60;
+  controls.autoRotateSpeed = 2.1;
+
+  // Обычное колесо прокручивает страницу. Масштаб 3D — только Ctrl + колесо.
+  renderer.domElement.addEventListener('wheel', (event) => {
+    if(!event.ctrlKey){
+      event.stopImmediatePropagation();
+      return;
+    }
+  }, {capture:true, passive:false});
+
+  scene.add(new THREE.HemisphereLight(0xffffff,0x9aa8bd,2.1));
+  const keyLight = new THREE.DirectionalLight(0xffffff,2.3);keyLight.position.set(8,12,9);keyLight.castShadow=true;scene.add(keyLight);
+  const fillLight = new THREE.DirectionalLight(0xbfd0ff,1.2);fillLight.position.set(-8,5,-4);scene.add(fillLight);
+  const rimLight = new THREE.DirectionalLight(0xffffff,.8);rimLight.position.set(0,-6,8);scene.add(rimLight);
+
+  const grid = new THREE.GridHelper(40,40,0xbfc9d9,0xdce4ef);grid.position.y=-4.8;scene.add(grid);
+  const axes = new THREE.AxesHelper(7);axes.visible=false;scene.add(axes);
+
+  const ambientGeometry = new THREE.BufferGeometry();
+  const ambientPositions = [];
+  for(let i=0;i<150;i++){
+    const radius=11+Math.random()*18;
+    const theta=Math.random()*Math.PI*2;
+    const phi=Math.acos(2*Math.random()-1);
+    ambientPositions.push(
+      radius*Math.sin(phi)*Math.cos(theta),
+      radius*Math.cos(phi)*.72,
+      radius*Math.sin(phi)*Math.sin(theta)
+    );
+  }
+  ambientGeometry.setAttribute('position',new THREE.Float32BufferAttribute(ambientPositions,3));
+  const ambientPoints = new THREE.Points(ambientGeometry,new THREE.PointsMaterial({color:0x7c83ff,size:.055,transparent:true,opacity:.32,sizeAttenuation:true,depthWrite:false}));
+  scene.add(ambientPoints);
+
+  let modelRoot = new THREE.Group();scene.add(modelRoot);
+  let dimensionGroup = new THREE.Group();
+  let helperGroup = new THREE.Group();
+  let rayTargets = [];
+  let labelItems = [];
+  let activeSize = 8;
+  let lastSelectedKey = null;
+
+  function mainMaterial(){
+    return new THREE.MeshPhysicalMaterial({
+      color:new THREE.Color(state.color), roughness:.27, metalness:.06,
+      transparent:state.opacity<.999, opacity:state.opacity,
+      side:THREE.DoubleSide, wireframe:state.wire,
+      clearcoat:.35, clearcoatRoughness:.38
+    });
+  }
+
+  function meshGroup(geometry,polyhedral){
+    const g=new THREE.Group();
+    const mesh=new THREE.Mesh(geometry,mainMaterial());
+    mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData={kind:'surface',polyhedral};
+    g.add(mesh);rayTargets.push(mesh);
+
+    const edges=new THREE.LineSegments(new THREE.EdgesGeometry(geometry,polyhedral?18:35),new THREE.LineBasicMaterial({color:0x27364f,transparent:true,opacity:.72}));
+    edges.userData={kind:'edge',polyhedral};g.add(edges);
+    if(polyhedral) rayTargets.push(edges);
+
+    if(polyhedral){
+      const pts=uniqueVertices(geometry);
+      if(pts.length<=40){
+        const pg=new THREE.BufferGeometry().setFromPoints(pts);
+        const points=new THREE.Points(pg,new THREE.PointsMaterial({color:0x172554,size:.09,transparent:true,opacity:.45,sizeAttenuation:true}));
+        points.userData={kind:'vertex'};g.add(points);rayTargets.push(points);
+      }
+    }
+    return g;
+  }
+
+  function hemisphereGroup(r){
+    const g=new THREE.Group();
+    const dome=meshGroup(new THREE.SphereGeometry(r,64,32,0,Math.PI*2,0,Math.PI/2),false);
+    g.add(dome);
+    const disk=new THREE.Mesh(new THREE.CircleGeometry(r,64),mainMaterial());
+    disk.rotation.x=-Math.PI/2;disk.userData={kind:'surface',polyhedral:false,label:'Основание полусферы'};disk.receiveShadow=true;disk.castShadow=true;
+    g.add(disk);rayTargets.push(disk);
+    const ring=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.CircleGeometry(r,64)),new THREE.LineBasicMaterial({color:0x27364f}));ring.rotation.x=-Math.PI/2;g.add(ring);
+    return g;
+  }
+
+  function uniqueVertices(geometry){
+    const pos=geometry.attributes.position;const map=new Map();
+    for(let i=0;i<pos.count;i++){
+      const v=new THREE.Vector3().fromBufferAttribute(pos,i);
+      const key=`${v.x.toFixed(4)}|${v.y.toFixed(4)}|${v.z.toFixed(4)}`;map.set(key,v);
+    }
+    return [...map.values()];
+  }
+
+  function triPrismGeometry(a,b,h){
+    const z=h/2;
+    const verts=[0,0,-z, a,0,-z, 0,b,-z, 0,0,z, a,0,z, 0,b,z];
+    const idx=[0,2,1, 3,4,5, 0,1,4, 0,4,3, 0,3,5, 0,5,2, 1,2,5, 1,5,4];
+    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));geo.setIndex(idx);geo.computeVertexNormals();
+    geo.computeBoundingBox();const c=new THREE.Vector3();geo.boundingBox.getCenter(c);geo.translate(-c.x,-c.y,-c.z);return geo;
+  }
+
+  function disposeObject(obj){
+    obj.traverse(ch=>{
+      if(ch.geometry) ch.geometry.dispose();
+      if(ch.material){ if(Array.isArray(ch.material)) ch.material.forEach(m=>m.dispose()); else ch.material.dispose(); }
+    });
+  }
+
+  function clearModel(){
+    stopTeach();
+    disposeObject(modelRoot);scene.remove(modelRoot);
+    modelRoot=new THREE.Group();scene.add(modelRoot);
+    rayTargets=[];
+    labelItems.forEach(i=>i.el.remove());labelItems=[];
+  }
+
+  function rebuild({fit=false,animate=true}={}){
+    clearModel();
+    const f=figures[state.key];
+    const p=state.params[state.key];
+    enforceConstraints();
+    const built=f.build(p);
+    const shape=built.group;
+    activeSize=built.size;
+    modelRoot.add(shape);
+
+    dimensionGroup=new THREE.Group();helperGroup=new THREE.Group();
+    modelRoot.add(dimensionGroup,helperGroup);
+    buildDimensions(state.key,p,dimensionGroup,helperGroup);
+    dimensionGroup.visible=state.dims;
+    helperGroup.visible=state.helpers;
+
+    if(animate){modelRoot.scale.setScalar(.72);const start=performance.now();const step=t=>{const u=Math.min(1,(t-start)/230);const e=1-Math.pow(1-u,3);modelRoot.scale.setScalar(.72+.28*e);if(u<1)requestAnimationFrame(step)};requestAnimationFrame(step)}
+    if(fit) fitCamera(); else updateDistanceLimits();
+    renderFormulas();
+    updateLabels();
+  }
+
+  function enforceConstraints(){
+    if(state.key==='torus'){
+      const p=state.params.torus;
+      p.R=Math.max(1.2,p.R);
+      p.r=clamp(p.r,.2,Math.max(.2,Math.min(3.5,p.R*.92)));
+    }
+  }
+
+  function fitCamera(){
+    const d=Math.max(5.5,activeSize*1.35);
+    camera.position.set(d,d*.72,d);
+    controls.target.set(0,0,0);controls.update();
+    updateDistanceLimits();
+  }
+  function updateDistanceLimits(){controls.minDistance=Math.max(2,activeSize*.45);controls.maxDistance=Math.max(25,activeSize*6)}
+
+  function line(points,color=0x374151,dashed=false){
+    const geo=new THREE.BufferGeometry().setFromPoints(points);
+    const mat=dashed?new THREE.LineDashedMaterial({color,dashSize:.22,gapSize:.14,transparent:true,opacity:.9}):new THREE.LineBasicMaterial({color,transparent:true,opacity:.9});
+    const l=new THREE.Line(geo,mat);if(dashed)l.computeLineDistances();return l;
+  }
+
+  function label(group,pos,text,kind='dim'){
+    const anchor=new THREE.Object3D();anchor.position.copy(pos);group.add(anchor);
+    const el=document.createElement('div');el.className='dim-label'+(kind==='helper'?' helper':'');el.textContent=text;labelLayer.appendChild(el);labelItems.push({anchor,el,groupType:kind});
+  }
+  function dimLine(group,a,b,text,labelPos){group.add(line([a,b],0x5b67f1,false));label(group,labelPos||a.clone().lerp(b,.5),text,'dim')}
+  function helpLine(group,a,b,text,labelPos){group.add(line([a,b],0xf97316,true));if(text)label(group,labelPos||a.clone().lerp(b,.5),text,'helper')}
+
+  function buildDimensions(key,p,dg,hg){
+    if(key==='cube'){
+      const a=p.a, y=a/2+.28,z=a/2;dimLine(dg,new THREE.Vector3(-a/2,y,z),new THREE.Vector3(a/2,y,z),`a = ${fmt(a)} см`,new THREE.Vector3(0,y+.18,z));
+      helpLine(hg,new THREE.Vector3(-a/2,-a/2,-a/2),new THREE.Vector3(a/2,a/2,a/2),'d');
+    }
+    if(key==='box'){
+      const {a,b,c}=p;dimLine(dg,new THREE.Vector3(-a/2,c/2+.3,b/2),new THREE.Vector3(a/2,c/2+.3,b/2),`a = ${fmt(a)} см`);
+      dimLine(dg,new THREE.Vector3(a/2+.3,-c/2,-b/2),new THREE.Vector3(a/2+.3,-c/2,b/2),`b = ${fmt(b)} см`);
+      dimLine(dg,new THREE.Vector3(a/2+.3,-c/2,b/2+.2),new THREE.Vector3(a/2+.3,c/2,b/2+.2),`c = ${fmt(c)} см`);
+      helpLine(hg,new THREE.Vector3(-a/2,-c/2,-b/2),new THREE.Vector3(a/2,c/2,b/2),'d');
+    }
+    if(key==='sphere'){
+      const r=p.r;dimLine(dg,new THREE.Vector3(0,0,0),new THREE.Vector3(r,0,0),`r = ${fmt(r)} см`,new THREE.Vector3(r*.55,.22,0));
+      helpLine(hg,new THREE.Vector3(-r,0,0),new THREE.Vector3(r,0,0),'d');
+    }
+    if(key==='cylinder'){
+      const {r,h}=p;dimLine(dg,new THREE.Vector3(0,-h/2+.02,0),new THREE.Vector3(r,-h/2+.02,0),`r = ${fmt(r)} см`,new THREE.Vector3(r*.55,-h/2+.25,0));
+      dimLine(dg,new THREE.Vector3(r+.35,-h/2,0),new THREE.Vector3(r+.35,h/2,0),`h = ${fmt(h)} см`,new THREE.Vector3(r+.55,0,0));
+      helpLine(hg,new THREE.Vector3(0,-h/2,0),new THREE.Vector3(0,h/2,0),'ось');
+    }
+    if(key==='cone'){
+      const {r,h}=p;dimLine(dg,new THREE.Vector3(0,-h/2,0),new THREE.Vector3(r,-h/2,0),`r = ${fmt(r)} см`);
+      dimLine(dg,new THREE.Vector3(0,-h/2,0),new THREE.Vector3(0,h/2,0),`h = ${fmt(h)} см`,new THREE.Vector3(.25,0,0));
+      helpLine(hg,new THREE.Vector3(r,-h/2,0),new THREE.Vector3(0,h/2,0),'l');
+    }
+    if(key==='pyramid'){
+      const {a,h}=p;dimLine(dg,new THREE.Vector3(-a/2,-h/2,a/2+.18),new THREE.Vector3(a/2,-h/2,a/2+.18),`a = ${fmt(a)} см`);
+      helpLine(hg,new THREE.Vector3(0,-h/2,0),new THREE.Vector3(0,h/2,0),'h');
+      helpLine(hg,new THREE.Vector3(0,-h/2,a/2),new THREE.Vector3(0,h/2,0),'l');
+    }
+    if(key==='prism'){
+      const {a,b,h}=p;dimLine(dg,new THREE.Vector3(-a/2,-b/2,-h/2-.2),new THREE.Vector3(a/2,-b/2,-h/2-.2),`a = ${fmt(a)} см`);
+      dimLine(dg,new THREE.Vector3(-a/2-.25,-b/2,-h/2),new THREE.Vector3(-a/2-.25,b/2,-h/2),`b = ${fmt(b)} см`);
+      dimLine(dg,new THREE.Vector3(a/2+.2,-b/2,-h/2),new THREE.Vector3(a/2+.2,-b/2,h/2),`h = ${fmt(h)} см`);
+    }
+    if(key==='tetra'){
+      const a=p.a,s=a/(2*Math.sqrt(2));const v1=new THREE.Vector3(s,s,s),v2=new THREE.Vector3(s,-s,-s);dimLine(dg,v1,v2,`a = ${fmt(a)} см`,v1.clone().lerp(v2,.5).add(new THREE.Vector3(.25,0,0)));
+      helpLine(hg,new THREE.Vector3(0,-a*.38,0),new THREE.Vector3(0,a*.43,0),'H');
+    }
+    if(key==='torus'){
+      const {R,r}=p;dimLine(dg,new THREE.Vector3(0,0,0),new THREE.Vector3(R,0,0),`R = ${fmt(R)} см`,new THREE.Vector3(R*.52,.22,0));
+      dimLine(dg,new THREE.Vector3(R,0,0),new THREE.Vector3(R+r,0,0),`r = ${fmt(r)} см`,new THREE.Vector3(R+r*.5,.25,0));
+    }
+    if(key==='hemi'){
+      const r=p.r;dimLine(dg,new THREE.Vector3(0,0,0),new THREE.Vector3(r,0,0),`r = ${fmt(r)} см`,new THREE.Vector3(r*.55,.22,0));
+      helpLine(hg,new THREE.Vector3(-r,0,0),new THREE.Vector3(r,0,0),'d');
+    }
+  }
+
+  function renderLibrary(filter=''){
+    shapeListEl.innerHTML='';
+    const q=filter.trim().toLowerCase();
+    const entries=Object.entries(figures).filter(([,f])=>f.name.toLowerCase().includes(q));
+    $('countLabel').textContent=entries.length;
+    if(!entries.length){shapeListEl.innerHTML='<div class="empty">Ничего не найдено</div>';return}
+    for(const [key,f] of entries){
+      const b=document.createElement('button');b.type='button';b.className='shape-card'+(key===state.key?' active':'');
+      b.innerHTML=`<span class="shape-icon">${f.icon}</span><span><div class="shape-name">${f.name}</div><div class="shape-sub">${f.sub}</div></span>`;
+      b.addEventListener('click',()=>selectFigure(key));shapeListEl.appendChild(b);
+    }
+  }
+
+  function selectFigure(key){
+    if(!figures[key])return;
+    state.key=key;state.wire=false;$('wireBtn').classList.remove('active');
+    renderLibrary($('searchInput').value);
+    rebuild({fit:true,animate:true});
+    renderParamPanel();
+    settingsCard.classList.remove('open');
+    lastSelectedKey=key;
+  }
+
+  function renderFormulas(){
+    const f=figures[state.key], p=state.params[state.key];
+    formulaTitle.textContent=f.name;
+    heroWatermark.textContent=f.name.toUpperCase();
+    formulaParams.textContent=Object.keys(f.params).map(k=>`${k} = ${fmt(p[k])} ${f.params[k].unit}`).join('   •   ');
+    formulaGrid.innerHTML='';
+    f.formulas(p).forEach(([labelName,eq,res])=>{
+      const el=document.createElement('div');el.className='formula-item';
+      el.innerHTML=`<b>${labelName}</b><div class="formula-eq">${eq}</div><div class="formula-result">${res}</div>`;formulaGrid.appendChild(el);
+    });
+  }
+
+  function renderParamPanel(){
+    const f=figures[state.key],p=state.params[state.key];
+    $('settingsTitle').textContent=f.name;
+    paramContainer.innerHTML='';
+    Object.entries(f.params).forEach(([key,meta])=>{
+      const max=(state.key==='torus'&&key==='r')?Math.max(meta.min,Math.min(meta.max,p.R*.92)):meta.max;
+      const row=document.createElement('div');row.className='param-row';
+      row.innerHTML=`<div class="param-label"><span>${meta.label} (${key})</span><span>${meta.unit}</span></div>
+        <div class="param-controls"><button class="mini minus" type="button">−</button><input class="num" type="number" min="${meta.min}" max="${max}" step="${meta.step}" value="${p[key]}"><button class="mini plus" type="button">+</button></div>
+        <input class="range" type="range" min="${meta.min}" max="${max}" step="${meta.step}" value="${p[key]}">`;
+      const num=row.querySelector('.num'), range=row.querySelector('.range');
+      const apply=(v)=>{
+        let val=parseFloat(v);if(!Number.isFinite(val))return;
+        const dynamicMax=(state.key==='torus'&&key==='r')?Math.max(meta.min,Math.min(meta.max,state.params.torus.R*.92)):meta.max;
+        val=clamp(val,meta.min,dynamicMax);p[key]=val;num.value=val;range.max=dynamicMax;range.value=val;
+        rebuild({fit:false,animate:false});
+        if(state.key==='torus'&&key==='R') renderParamPanel();
+      };
+      num.addEventListener('input',()=>apply(num.value));range.addEventListener('input',()=>apply(range.value));
+      row.querySelector('.minus').addEventListener('click',()=>apply(p[key]-meta.step));
+      row.querySelector('.plus').addEventListener('click',()=>apply(p[key]+meta.step));
+      paramContainer.appendChild(row);
+    });
+  }
+
+  function renderSwatches(){
+    const box=$('swatches');box.innerHTML='';
+    colors.forEach(c=>{const b=document.createElement('button');b.type='button';b.className='swatch'+(c===state.color?' active':'');b.style.background=c;b.setAttribute('aria-label',`Цвет ${c}`);b.addEventListener('click',()=>{state.color=c;renderSwatches();applyMaterialSettings()});box.appendChild(b)})
+  }
+
+  function applyMaterialSettings(){
+    modelRoot.traverse(ch=>{if(ch.isMesh&&ch.material){ch.material.color?.set(state.color);ch.material.opacity=state.opacity;ch.material.transparent=state.opacity<.999;ch.material.wireframe=state.wire;ch.material.needsUpdate=true}})
+  }
+
+  function updateLabels(){
+    const rect=sceneHost.getBoundingClientRect();
+    labelItems.forEach(item=>{
+      const visible=(item.groupType==='dim'?state.dims:state.helpers) && item.anchor.parent?.visible!==false;
+      if(!visible){item.el.style.display='none';return}
+      const v=new THREE.Vector3();item.anchor.getWorldPosition(v);v.project(camera);
+      if(v.z<-1||v.z>1){item.el.style.display='none';return}
+      item.el.style.display='block';item.el.style.left=`${(v.x*.5+.5)*rect.width}px`;item.el.style.top=`${(-v.y*.5+.5)*rect.height}px`;
+    });
+  }
+
+  function showInteraction(text,x,y){const wr=$('workspace').getBoundingClientRect();interactionTip.textContent=text;interactionTip.style.left=`${x-wr.left+12}px`;interactionTip.style.top=`${y-wr.top+12}px`;interactionTip.style.display='block';clearTimeout(showInteraction.t);showInteraction.t=setTimeout(()=>interactionTip.style.display='none',1400)}
+
+  const raycaster=new THREE.Raycaster();raycaster.params.Line.threshold=.12;raycaster.params.Points.threshold=.16;const mouse=new THREE.Vector2();
+  function pickAt(clientX,clientY){
+    const r=renderer.domElement.getBoundingClientRect();mouse.x=((clientX-r.left)/r.width)*2-1;mouse.y=-((clientY-r.top)/r.height)*2+1;raycaster.setFromCamera(mouse,camera);
+    const hits=raycaster.intersectObjects(rayTargets,false);if(!hits.length)return null;
+    const priority={vertex:3,edge:2,surface:1};let best=hits[0];
+    for(const h of hits){if(h.distance-best.distance<.18 && priority[h.object.userData.kind]>priority[best.object.userData.kind])best=h}
+    return best;
+  }
+
+  renderer.domElement.addEventListener('pointerdown',e=>{state.pointerDown={x:e.clientX,y:e.clientY}});
+  renderer.domElement.addEventListener('pointerup',e=>{
+    if(!state.pointerDown)return;const dist=Math.hypot(e.clientX-state.pointerDown.x,e.clientY-state.pointerDown.y);state.pointerDown=null;if(dist>5)return;
+    const hit=pickAt(e.clientX,e.clientY);if(!hit)return;
+    const kind=hit.object.userData.kind;const f=figures[state.key];
+    let text=hit.object.userData.label||'';
+    if(!text){
+      if(kind==='vertex')text=`Вершина — ${f.name}`;
+      else if(kind==='edge')text=`Ребро — ${f.name}`;
+      else text=hit.object.userData.polyhedral?`Грань — ${f.name}`:`Поверхность — ${f.name}`;
+    }
+    showInteraction(text,e.clientX,e.clientY);
+    flashObject(hit.object,kind);
+    settingsCard.classList.add('open');renderParamPanel();
+  });
+
+  function flashObject(obj,kind){
+    if(kind==='edge'&&obj.material){const old=obj.material.color.getHex();obj.material.color.set(0xf97316);setTimeout(()=>obj.material?.color.setHex(old),650);return}
+    if(kind==='vertex'&&obj.material){const old=obj.material.color.getHex();obj.material.color.set(0xef4444);obj.material.size=.18;setTimeout(()=>{if(obj.material){obj.material.color.setHex(old);obj.material.size=.09}},650);return}
+    if(obj.isMesh&&obj.material){const old=obj.material.emissive?.getHex?.()??0;if(obj.material.emissive){obj.material.emissive.set(0x3946c9);obj.material.emissiveIntensity=.28;setTimeout(()=>{if(obj.material?.emissive){obj.material.emissive.setHex(old);obj.material.emissiveIntensity=0}},650)}}
+  }
+
+  function stopTeach(){if(state.teachTimer){clearInterval(state.teachTimer);state.teachTimer=null}teachToast.classList.remove('show');$('teachBtn')?.classList.remove('active')}
+  function startTeach(){
+    stopTeach();const steps=figures[state.key].teach;let i=0;teachToast.classList.add('show');
+    const show=()=>{teachToast.textContent=`${i+1}/${steps.length} · ${steps[i]}`;highlightTeach(steps[i]);i=(i+1)%steps.length};show();state.teachTimer=setInterval(show,1600)
+  }
+  function highlightTeach(text){
+    modelRoot.traverse(ch=>{
+      if(ch.isPoints)ch.visible=/Верш/.test(text);
+      if(ch.isLineSegments&&ch.userData.kind==='edge'){ch.material.opacity=/Рёбр/.test(text)?1:.72;ch.material.color.set(/Рёбр/.test(text)?0xf97316:0x27364f)}
+    });
+    if(/радиус|высот|диагонал|апофем|образующ|ось|длина/i.test(text)){state.helpers=true;$('helpersBtn').classList.add('active');helperGroup.visible=true}
+    if(/радиус|высот|ребро|длина/i.test(text)){state.dims=true;$('dimsBtn').classList.add('active');dimensionGroup.visible=true}
+  }
+
+  $('workspace').addEventListener('pointermove',e=>{
+    const r=$('workspace').getBoundingClientRect();
+    const x=((e.clientX-r.left)/r.width*100).toFixed(1)+'%';
+    const y=((e.clientY-r.top)/r.height*100).toFixed(1)+'%';
+    $('workspace').style.setProperty('--mx',x);
+    $('workspace').style.setProperty('--my',y);
+  });
+
+  $('searchInput').addEventListener('input',e=>renderLibrary(e.target.value));
+  $('closeSettings').addEventListener('click',()=>settingsCard.classList.remove('open'));
+  $('settingsBtn').addEventListener('click',()=>{settingsCard.classList.toggle('open');if(settingsCard.classList.contains('open'))renderParamPanel()});
+  $('resetParamsBtn').addEventListener('click',()=>{state.params[state.key]={...figures[state.key].defaults};rebuild({fit:true,animate:false});renderParamPanel()});
+  $('opacityRange').addEventListener('input',e=>{state.opacity=Number(e.target.value)/100;$('opacityValue').textContent=`${e.target.value}%`;applyMaterialSettings()});
+  $('resetViewBtn').addEventListener('click',fitCamera);
+  $('autoRotateBtn').addEventListener('click',()=>{controls.autoRotate=!controls.autoRotate;const b=$('autoRotateBtn');b.classList.toggle('active',controls.autoRotate);b.textContent=controls.autoRotate?'⏸ Остановить':'▶ Автовращение'});
+  $('gridBtn').addEventListener('click',()=>{state.grid=!state.grid;grid.visible=state.grid;$('gridBtn').classList.toggle('active',state.grid)});
+  $('axesBtn').addEventListener('click',()=>{state.axes=!state.axes;axes.visible=state.axes;$('axesBtn').classList.toggle('active',state.axes)});
+  $('wireBtn').addEventListener('click',()=>{state.wire=!state.wire;$('wireBtn').classList.toggle('active',state.wire);applyMaterialSettings()});
+  $('dimsBtn').addEventListener('click',()=>{state.dims=!state.dims;dimensionGroup.visible=state.dims;$('dimsBtn').classList.toggle('active',state.dims);updateLabels()});
+  $('helpersBtn').addEventListener('click',()=>{state.helpers=!state.helpers;helperGroup.visible=state.helpers;$('helpersBtn').classList.toggle('active',state.helpers);updateLabels()});
+  $('teachBtn').addEventListener('click',()=>{if(state.teachTimer){stopTeach();$('teachBtn').classList.remove('active')}else{startTeach();$('teachBtn').classList.add('active')}});
+
+  const ro=new ResizeObserver(()=>{
+    const w=sceneHost.clientWidth,h=sceneHost.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();updateLabels();
+  });ro.observe(sceneHost);
+
+  function animate(){
+    requestAnimationFrame(animate);
+    const t=performance.now()*.00008;
+    ambientPoints.rotation.y=t;
+    ambientPoints.rotation.x=Math.sin(t*.7)*.08;
+    controls.update();updateLabels();renderer.render(scene,camera)
+  }animate();
+
+  renderLibrary();renderSwatches();rebuild({fit:true,animate:false});renderParamPanel();
+</script>
+</body>
+</html>
